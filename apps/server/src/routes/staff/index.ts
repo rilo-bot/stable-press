@@ -11,11 +11,9 @@ import { findUserByEmail, isDeactivatedEmail } from '../../lib/session.js'
 import { isEmailConfigured, sendInviteEmail, sendRoleGrantedEmail } from '../../lib/email.js'
 import {
   INVITE_RESEND_COOLDOWN_MS,
+  absoluteUrl,
   expiresInLabel,
-  generateInviteToken,
-  hashInviteToken,
   inviteExpiry,
-  inviteUrl,
   isExpired,
   sanitizeRedirect,
 } from '../../lib/invites.js'
@@ -96,7 +94,7 @@ router.use((req, res, next) => {
 // GET /api/staff
 router.get('/', async (_req, res) => {
   const staff = await adminRoster()
-  // The raw token is never returned, only whether the link is still live.
+  // Pending grants: applied when the address signs in (lib/pendingGrants.ts).
   const pending = (await db.collection(INVITES).find()).map((g) => ({
     id: String(g._id),
     email: String(g.email),
@@ -109,7 +107,11 @@ router.get('/', async (_req, res) => {
   res.json({ staff, pending, emailConfigured: isEmailConfigured() })
 })
 
-/** POST /api/staff - grant now if the account exists, otherwise stage an invite. */
+/**
+ * POST /api/staff - grant now if the account exists, otherwise stage a PENDING
+ * grant for the address. It is applied the first time they sign in with it
+ * (lib/pendingGrants.ts); the email only tells them, with a permanent link.
+ */
 router.post('/', async (req, res) => {
   const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : ''
   const roleName = typeof req.body?.role === 'string' ? req.body.role : ''
@@ -158,7 +160,7 @@ router.post('/', async (req, res) => {
     return
   }
 
-  // The invite would only fail later, when the link is redeemed. Say so now.
+  // The invite would only fail later, at sign-in. Say so now.
   if (await isDeactivatedEmail(email)) {
     res.status(409).json({
       error: 'That account has been deactivated. A superadmin can restore it from All accounts first.',
@@ -175,17 +177,16 @@ router.post('/', async (req, res) => {
     return
   }
 
-  const token = generateInviteToken()
   const now = new Date()
+  // Same-origin path only, so an invite can never point off-site.
+  const redirectTo = sanitizeRedirect(req.body?.redirectTo)
   const doc = {
     email,
     role: role.name,
-    tokenHash: hashInviteToken(token),
     expiresAt: inviteExpiry(now),
     invitedBy: req.account!.id,
     invitedByName: actorName(req),
-    // Same-origin path only, so an invite can never redirect off-site.
-    redirectTo: sanitizeRedirect(req.body?.redirectTo),
+    redirectTo,
     lastSentAt: now.toISOString(),
     createdAt: now.toISOString(),
   }
@@ -202,7 +203,7 @@ router.post('/', async (req, res) => {
       to: email,
       roleLabel: role.label,
       invitedBy: actorName(req),
-      acceptUrl: inviteUrl(WEB_PUBLIC_URL, token),
+      openUrl: absoluteUrl(WEB_PUBLIC_URL, redirectTo ?? '/production-system'),
       expiresIn: expiresInLabel(),
     }))
   } catch (err) {
@@ -271,16 +272,16 @@ router.delete('/member/:userId', async (req, res) => {
     return
   }
 
-  // A surviving invite link would hand the role straight back on one click.
-  // (It can no longer do so at sign-in — that path is gone — but the link itself
-  // still redeems, so the pending rows have to go with the revocation.)
+  // A surviving pending grant would hand the role straight back at their next
+  // sign-in (lib/pendingGrants.ts), so the pending rows go with the revocation.
   const orphaned = await db.collection(INVITES).find({ email: String(target.email ?? '') })
   await Promise.all(orphaned.map((g) => db.collection(INVITES).deleteOne(g._id)))
 
   res.json({ ok: true })
 })
 
-/** Issues a FRESH token, so a forwarded or exposed link cannot be revived. */
+/** Sends the invitation email again and restarts its expiry. The link is not a
+ *  credential, so there is nothing to rotate. */
 router.post('/pending/:id/resend', async (req, res) => {
   const found = await db.collection(INVITES).findById(String(req.params.id))
   if (!found) {
@@ -298,10 +299,8 @@ router.post('/pending/:id/resend', async (req, res) => {
     return
   }
 
-  const token = generateInviteToken()
   const now = new Date()
   await db.collection(INVITES).updateOne(String(found._id), {
-    tokenHash: hashInviteToken(token),
     expiresAt: inviteExpiry(now),
     lastSentAt: now.toISOString(),
   })
@@ -311,7 +310,7 @@ router.post('/pending/:id/resend', async (req, res) => {
       to: String(found.email),
       roleLabel: role.label,
       invitedBy: actorName(req),
-      acceptUrl: inviteUrl(WEB_PUBLIC_URL, token),
+      openUrl: absoluteUrl(WEB_PUBLIC_URL, sanitizeRedirect(found.redirectTo) ?? '/production-system'),
       expiresIn: expiresInLabel(),
     })
     res.json({ ok: true, emailed: delivered })

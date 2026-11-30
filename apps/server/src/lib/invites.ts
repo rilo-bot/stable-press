@@ -1,39 +1,23 @@
-// Team invitations - one-time tokens for the "you've been invited" email link.
+// Team invitations — PENDING GRANTS keyed by email (`pendingStaffGrants`).
 //
-// THE TOKEN IS A CREDENTIAL: 32 bytes of entropy, stored only as a SHA-256 hash,
-// single-use (redemption deletes every invite row for the address), and bounded
-// by the expiry below.
+// A row says "when this address signs in, give it this role" and is applied by
+// lib/pendingGrants.ts at sign-in. There is no token: the email the person gets
+// is a notification carrying a permanent link (the magazine, or the Campaign
+// Engine), and signing in with that address is the proof. The expiry below bounds
+// how long the offer stands, not how long the link works.
+//
+// Rows from before this change carry a `tokenHash`, and their `/invite/<token>`
+// links are still in inboxes. `legacyInviteRedirect` lets those links land where
+// they pointed instead of dead-ending; they grant nothing by themselves.
 
 import crypto from 'crypto'
-import { db } from './db.js'
+import { rawCollection } from './db.js'
 import { INVITES } from './collections.js'
 
 const INVITE_TTL_DAYS = 14
 const INVITE_TTL_MS = INVITE_TTL_DAYS * 24 * 60 * 60 * 1000
 
 export const INVITE_RESEND_COOLDOWN_MS = 60 * 1000
-
-interface InviteRow {
-  _id: string
-  email: string
-  role: string
-  tokenHash?: string
-  expiresAt?: string
-  invitedBy?: string
-  invitedByName?: string
-  lastSentAt?: string
-  createdAt: string
-  [key: string]: unknown
-}
-
-export function generateInviteToken(): string {
-  return crypto.randomBytes(32).toString('base64url')
-}
-
-/** One-way hash. Only this ever reaches the database. */
-export function hashInviteToken(token: string): string {
-  return crypto.createHash('sha256').update(token).digest('hex')
-}
 
 export function inviteExpiry(from: Date = new Date()): string {
   return new Date(from.getTime() + INVITE_TTL_MS).toISOString()
@@ -49,22 +33,19 @@ export function isExpired(row: Record<string, any>): boolean {
 }
 
 /**
- * Look up an invite by its RAW token, compared against the stored hash.
+ * Where an OLD `/invite/<token>` link pointed, so it can land there.
  *
- * Returns null for unknown OR expired tokens - deliberately the same answer, so
- * the endpoint cannot be used to probe which tokens ever existed.
+ * Reads tombstones too (rawCollection), on purpose: the link most likely to be
+ * clicked again is one whose row was already used, and that row still knows the
+ * magazine it was for. Returns only a sanitized same-origin path — never the
+ * address or the role — so a token holder learns nothing the email didn't say,
+ * and gets nothing either: access comes from signing in, not from the link.
  */
-export async function findInviteByToken(rawToken: string): Promise<InviteRow | null> {
-  if (!rawToken || rawToken.length < 20) return null
-  const rows = (await db.collection(INVITES).find({
-    tokenHash: hashInviteToken(rawToken),
-  })) as unknown as InviteRow[]
-  const row = rows[0]
-  return !row || isExpired(row) ? null : row
-}
-
-export function inviteUrl(webBaseUrl: string, rawToken: string): string {
-  return `${webBaseUrl.replace(/\/$/, '')}/invite/${rawToken}`
+export async function legacyInviteRedirect(rawToken: string): Promise<string | undefined> {
+  if (!rawToken || rawToken.length < 20 || rawToken.length > 128) return undefined
+  const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex')
+  const row = await (await rawCollection(INVITES)).findOne({ tokenHash }, { projection: { redirectTo: 1 } })
+  return row ? sanitizeRedirect(row.redirectTo) : undefined
 }
 
 /** Whitespace or a C0/DEL control character. Both enable URL/header smuggling. */

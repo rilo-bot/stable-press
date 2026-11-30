@@ -198,14 +198,14 @@ export async function sendMagazineShareEmail(opts: {
 }
 
 /**
- * The share, for someone with no staff account yet: an invite link that also
- * names the magazine and the pages. See `magazineInviteEmail`.
+ * The share, for someone with no staff account yet: a permanent link to the
+ * magazine that also names the role they join with. See `magazineInviteEmail`.
  */
 export async function sendMagazineInviteEmail(opts: {
   to: string
   magazineTitle: string
   sharedBy: string
-  acceptUrl: string
+  magazineUrl: string
   scope: string
   roleLabel: string
   expiresIn: string

@@ -2334,7 +2334,8 @@ router.post('/issues/:id/collaborators', async (req, res) => {
   // NOT ON THE TEAM YET — no account at all, or an account with no staff role (a
   // reader who signed up on the public site). A collaborator must be staff, so
   // they can't be added now; instead the share is REMEMBERED by email and an
-  // invite goes out. Redeeming it makes them staff, and claimPendingShares turns
+  // invite goes out. Their first sign-in with that address makes them staff
+  // (lib/pendingGrants.ts), and claimPendingShares turns
   // this row into a real collaborator — the owner never has to share again.
   // This used to be a dead end: "No account with that email. Ask them to sign up
   // first." — after which the owner had to come back and repeat the share.
@@ -2376,7 +2377,7 @@ router.post('/issues/:id/collaborators', async (req, res) => {
     await db.collection(COL.magazines).updateOne(doc._id, { pendingCollaborators: nextPending, updatedAt: new Date().toISOString() });
 
     // Invite on the FIRST share to this address, like the share email below:
-    // changing a pending person's pages must not re-send (and re-token) the invite.
+    // changing a pending person's pages must not re-send the invite email.
     // Unless there is no live invite to ride on — the first attempt couldn't send
     // one, or it expired / was cancelled — in which case sharing again is exactly
     // how the owner retries.

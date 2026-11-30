@@ -3,9 +3,10 @@
 //
 // The share itself is already staged as a pending share on the magazine (see
 // lib/magazineV2/pendingShares.ts) by the time this runs. This only makes sure
-// the person has a way in: a team-invite link (the same `pendingStaffGrants` row
-// and one-time token as Team › Invite) whose `redirectTo` is the magazine, sent
-// as one email that names the magazine and the pages.
+// the person has a way in: a pending ROLE for their address (the same
+// `pendingStaffGrants` row as Team › Invite), applied the first time they sign in
+// with it (lib/pendingGrants.ts), and one email that names the magazine, the pages
+// and the role, with a PERMANENT link to the magazine. No token, no accept step.
 //
 // The same guards as the Team screen's invite door, because it IS that door:
 //   - creating an invite needs team-management permission (canManageTeam)
@@ -31,11 +32,9 @@ import type { AccountUser } from './effectiveAccess.js'
 import { sendMagazineInviteEmail } from './email.js'
 import {
   INVITE_RESEND_COOLDOWN_MS,
+  absoluteUrl,
   expiresInLabel,
-  generateInviteToken,
-  hashInviteToken,
   inviteExpiry,
-  inviteUrl,
   isExpired,
   sanitizeRedirect,
 } from './invites.js'
@@ -153,23 +152,20 @@ export async function inviteForShare(opts: {
     }
 
     const now = new Date()
-    const token = generateInviteToken()
     let role: RoleDoc | undefined
 
     if (live && liveRole) {
       // Already invited (from Team, or an earlier share). Keep THEIR role — a share
-      // must never downgrade or upgrade an invite someone else issued — but send a
-      // fresh link that names this magazine. A fresh token, exactly like Resend, so
-      // the latest email is always the one that works.
+      // must never downgrade or upgrade an invite someone else issued — but email
+      // them about THIS magazine, and restart the expiry like Resend does.
       role = liveRole
       const lastSent = typeof live.lastSentAt === 'string' ? Date.parse(live.lastSentAt) : 0
       if (lastSent && Date.now() - lastSent < INVITE_RESEND_COOLDOWN_MS) {
         // Emailed moments ago (e.g. a second magazine shared in the same minute).
-        // That link is still good and redeeming it claims THIS share too.
+        // Their first sign-in claims THIS share too, whichever email they open.
         return { invited: true, emailed: false, roleLabel: role.label, keptExistingRole: true }
       }
       await db.collection(INVITES).updateOne(String(live._id), {
-        tokenHash: hashInviteToken(token),
         expiresAt: inviteExpiry(now),
         lastSentAt: now.toISOString(),
         redirectTo: sanitizeRedirect(opts.magazinePath),
@@ -180,7 +176,6 @@ export async function inviteForShare(opts: {
       const doc = {
         email,
         role: role.name,
-        tokenHash: hashInviteToken(token),
         expiresAt: inviteExpiry(now),
         invitedBy: actor.id,
         invitedByName: actorName(actor),
@@ -202,7 +197,7 @@ export async function inviteForShare(opts: {
         to: email,
         magazineTitle: opts.magazineTitle,
         sharedBy: actorName(actor),
-        acceptUrl: inviteUrl(WEB_PUBLIC_URL, token),
+        magazineUrl: absoluteUrl(WEB_PUBLIC_URL, opts.magazinePath),
         scope: opts.scope,
         roleLabel: role.label,
         expiresIn: expiresInLabel(),

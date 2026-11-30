@@ -19,17 +19,23 @@
 //     ("No account found with that email address.") was a free account-existence
 //     probe on an unauthenticated route.
 //
-// SIGNING IN NEVER GRANTS A ROLE. A pending-invite lookup used to run right here
-// and apply a role at first sign-in — an implicit privilege change on the one
-// path that must stay boring. It also skipped the superadmin guard that the
-// invite route applies to the very same operation. Roles arrive from an admin
-// action or from redeeming an invite link, and from nowhere else.
+// SIGNING IN APPLIES PENDING ACCESS — and only that. When an admin invites an
+// address (Team) or shares a magazine with it before it has a staff account, the
+// decision is stored against the EMAIL; proving the mailbox here is what turns it
+// into access (lib/pendingGrants.ts). There is no invite token and no accept step:
+// the email is a notification with a permanent link. Every guard an admin's own
+// grant faces is re-run at this point — it only fills an empty seat (never
+// replaces a role, so never touches a superadmin), ignores expired rows and
+// deleted roles, and re-checks that the inviter could STILL grant that role.
+// /me runs the same claim, for a session that was already open when access arrived.
 
 import { Router } from 'express';
 import { db } from '../../lib/db.js';
 import { genOtp, hashOtp, attachAccount } from '../../lib/auth.js';
 import { sendOtpEmail, isEmailConfigured } from '../../lib/email.js';
-import { toClientUser } from '../../lib/effectiveAccess.js';
+import { resolveAccount, toClientUser } from '../../lib/effectiveAccess.js';
+import { withIdentityDefaults } from '../../lib/identity.js';
+import { applyPendingGrants } from '../../lib/pendingGrants.js';
 import { AccountDeactivatedError, findOrCreateUser, issueSession, markSignedIn, revokeAllSessions } from '../../lib/session.js';
 import { rateLimit } from '../../lib/rateLimit.js';
 import { OTPS, USERS } from '../../lib/collections.js';
@@ -197,11 +203,28 @@ router.post(['/verify', '/verify-otp'], verifyLimit, async (req, res) => {
     }
     throw err;
   }
+  // Whatever was shared with / invited to this address while it had no access.
+  // Before the session is issued, so the response already carries the new role.
+  const { applied } = await applyPendingGrants(user);
+  if (applied) user = (await db.collection(USERS).findById(String(user._id))) ?? user;
   res.json(await issueSession(await markSignedIn(user)));
 });
 
 // ── Session check — validate a persisted token, return the live account ───────
-router.get('/me', attachAccount, (req, res) => {
+// Also the claim point for a session that was ALREADY open when someone shared a
+// magazine with (or invited) this address: that person never passes /verify
+// again, and the emailed link has to work for them too. The session was issued
+// for this mailbox, so it may claim what was addressed to it.
+router.get('/me', attachAccount, async (req, res) => {
+  const doc = await db.collection(USERS).findById(req.account!.id);
+  const { applied } = doc ? await applyPendingGrants(doc) : { applied: null };
+  if (applied) {
+    const fresh = await db.collection(USERS).findById(req.account!.id);
+    if (fresh) {
+      res.json({ user: toClientUser(await resolveAccount(withIdentityDefaults({ id: fresh._id, ...fresh }))) });
+      return;
+    }
+  }
   res.json({ user: toClientUser(req.account!) });
 });
 

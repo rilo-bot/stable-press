@@ -63,8 +63,16 @@ export function RequirePermission({
  */
 export function RequireAdmin({ children, redirect = '/' }: GuardProps) {
   const user = useAuthStore((s) => s.currentUser);
+  const sessionChecked = useAuthStore((s) => s.sessionChecked);
   const loginUrl = useLoginUrl();
   if (!user) return <Navigate to={loginUrl} replace />;
-  if (!user.isAdmin) return <Navigate to={redirect} replace />;
+  if (!user.isAdmin) {
+    // Wait for the server before turning a signed-in member away: someone opening
+    // a magazine link from a share email gets their role from the session check
+    // (/api/auth/me applies it), and redirecting off the persisted copy first
+    // would drop them on the home page instead of the magazine.
+    if (!sessionChecked) return null;
+    return <Navigate to={redirect} replace />;
+  }
   return render(children);
 }

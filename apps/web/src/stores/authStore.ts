@@ -139,14 +139,17 @@ export interface VerifyResult {
   error?: string;
 }
 
-export interface AcceptInviteResult extends VerifyResult {
-  /** Where the invite pointed, if anywhere — e.g. a shared magazine. */
-  redirectTo?: string;
-}
-
 interface AuthState {
   currentUser: AuthUser | null;
   token: string | null;
+  /**
+   * True once this page load has heard from the server about the session (or
+   * there was none to check). NOT persisted. The persisted user can be stale in
+   * the one way that matters for an emailed link: access shared with them since
+   * their last visit is applied by `/api/auth/me`, so a guard that decided from
+   * the persisted copy would bounce them off the very page the email opened.
+   */
+  sessionChecked: boolean;
 
   /**
    * Step 1 — ask the server to email a one-time code. LOGIN AND SIGNUP BOTH.
@@ -163,14 +166,8 @@ interface AuthState {
   requestOtp: (email: string, name?: string) => Promise<OtpRequestResult>;
   /** Step 2 — Verify the code; on success stores the user + JWT. */
   verifyOtp: (email: string, code: string) => Promise<VerifyResult>;
-  /**
-   * Redeem a team-invite link. One call replaces the whole OTP round trip: the
-   * server creates the account if it is new, applies the invited role, and
-   * returns a session in the same shape `verifyOtp` gets. `name` is required
-   * only for an address with no account yet.
-   */
-  acceptInvite: (token: string, name?: string) => Promise<AcceptInviteResult>;
-  /** Validate a persisted token against the server; clears session on 401. */
+  /** Validate a persisted token against the server; clears session on 401. The
+   *  server also applies anything shared with this address since last time. */
   verifySession: () => Promise<void>;
   /** The first-run tour was finished or skipped — never show it again on this
    *  account. Optimistic: hidden at once, then saved (a failed save just means it
@@ -199,6 +196,7 @@ export const useAuthStore = create<AuthState>()(
     (set, get) => ({
       currentUser: null,
       token: null,
+      sessionChecked: false,
 
       requestOtp: async (email, name) => {
         try {
@@ -214,7 +212,8 @@ export const useAuthStore = create<AuthState>()(
         try {
           const { data } = await postJson('/api/auth/verify', { email, code });
           if (data?.token && data?.user) {
-            set({ currentUser: hydrateUser(data.user), token: data.token as string });
+            // Fresh from the server, pending access already applied by /verify.
+            set({ currentUser: hydrateUser(data.user), token: data.token as string, sessionChecked: true });
             return { ok: true };
           }
           return { ok: false, error: data?.error ?? 'Verification failed. Please try again.' };
@@ -223,31 +222,18 @@ export const useAuthStore = create<AuthState>()(
         }
       },
 
-      acceptInvite: async (token, name) => {
-        try {
-          const { data } = await postJson(
-            `/api/invites/${encodeURIComponent(token)}/accept`,
-            name ? { name } : {},
-          );
-          if (data?.token && data?.user) {
-            set({ currentUser: hydrateUser(data.user), token: data.token as string });
-            return { ok: true, redirectTo: data.redirectTo };
-          }
-          return { ok: false, error: data?.error ?? 'Could not accept the invitation. Please try again.' };
-        } catch {
-          return { ok: false, error: 'Network error. Please check your connection and try again.' };
-        }
-      },
-
       verifySession: async () => {
         const token = get().token;
-        if (!token) return;
+        if (!token) {
+          set({ sessionChecked: true });
+          return;
+        }
         try {
           const res = await fetch(apiUrl('/api/auth/me'), {
             headers: { Authorization: `Bearer ${token}` },
           });
           if (res.status === 401) {
-            set({ currentUser: null, token: null });
+            set({ currentUser: null, token: null, sessionChecked: true });
             return;
           }
           const data = await res.json();
@@ -255,6 +241,7 @@ export const useAuthStore = create<AuthState>()(
         } catch {
           /* offline — keep the persisted session optimistically */
         }
+        set({ sessionChecked: true });
       },
 
       completeTour: async () => {

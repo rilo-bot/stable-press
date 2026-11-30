@@ -248,9 +248,9 @@ export function ShareDialog({ onClose }: { onClose: () => void }) {
         // Not on the team yet: the share is saved and waits for them to join.
         if (updated) toast.success(`${shared} will get ${what} when they join.`);
         else if (!invited) toast.warning(`Saved — ${shared} will get ${what} when they join. ${emailError ?? ''}`.trim(), { duration: 12000 });
-        else if (emailed) toast.success(`Invited ${shared}${roleLabel ? ` as ${roleLabel}` : ''}. They'll get ${what} as soon as they accept.`, { duration: 8000 });
+        else if (emailed) toast.success(`Invited ${shared}${roleLabel ? ` as ${roleLabel}` : ''}. They'll get ${what} as soon as they sign in.`, { duration: 8000 });
         else if (emailError) toast.warning(`${shared} is invited and will get ${what} when they join, but the email didn't send: ${emailError}`, { duration: 10000 });
-        else toast.success(`${shared} already has an invitation waiting — they'll get ${what} as soon as they accept it.`, { duration: 8000 });
+        else toast.success(`${shared} already has an invitation waiting — they'll get ${what} as soon as they sign in.`, { duration: 8000 });
         // An invitation someone else sent keeps its role; say which, so the owner
         // isn't left believing their pick applied.
         if (keptExistingRole && roleLabel) toast.message(`They were already invited as ${roleLabel}, so that role stands. Change it from Team if needed.`, { duration: 10000 });
@@ -432,7 +432,7 @@ export function ShareDialog({ onClose }: { onClose: () => void }) {
                 );
               })}
               {/* Invited through a share, not joined yet. Their pages are reserved
-                  and become theirs automatically when they accept the invite. */}
+                  and become theirs automatically the first time they sign in. */}
               {pendingPeople.map((p) => (
                 <div
                   key={p.email}
@@ -600,7 +600,7 @@ export function ShareDialog({ onClose }: { onClose: () => void }) {
               </button>
               <p className="mt-1.5 text-ui-sm leading-relaxed text-studio-ink-4">
                 {typed
-                  ? "If they're not on the team yet, they're emailed an invite and get these pages as soon as they join."
+                  ? "If they're not on the team yet, they're emailed a link to the magazine and get these pages as soon as they sign in with that address."
                   : 'Only pages someone is assigned to need approving before you publish.'}
               </p>
             </>

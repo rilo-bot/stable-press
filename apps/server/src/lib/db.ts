@@ -274,6 +274,10 @@ function collection(name: string) {
  * The other legitimate user is `lib/accounts.ts` (superadmin account management):
  * listing deactivated accounts means reading tombstones, and a PERMANENT delete is
  * an erasure, which has to reach rows the wrapper treats as already gone.
+ *
+ * And `lib/invites.ts` (`legacyInviteRedirect`), read-only: an old emailed invite
+ * link whose row was already used is a tombstone, and it still knows where that
+ * link pointed.
  */
 export async function rawCollection(name: string) {
   const database = await getMongoDb()

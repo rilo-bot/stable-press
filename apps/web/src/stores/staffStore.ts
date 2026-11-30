@@ -32,7 +32,7 @@ export interface PendingGrant {
   /** Role SLUG. Re-validated against the live registry at sign-in. */
   role: string;
   invitedByName?: string;
-  /** When the emailed link stops working. */
+  /** When the invitation lapses if they still haven't signed in. */
   expiresAt?: string;
   /** Server-computed — an expired invite needs resending, not waiting on. */
   expired: boolean;

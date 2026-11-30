@@ -205,14 +205,14 @@ function InvitedRow({
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
-          {/* Read-only: the role applies when they accept, so there is nothing
+          {/* Read-only: the role applies when they sign in, so there is nothing
               to add or remove yet. Cancelling the invite is how you undo it. */}
           <RolePill role={role} slug={invite.role} />
           <span className="text-[12px] text-muted-foreground/60 italic">applies on sign-in</span>
 
           {!readOnly && (
           <>
-          {/* Resend mints a NEW token — the previous link stops working. */}
+          {/* Resend emails it again and restarts the expiry. */}
           <button
             onClick={() => onResend(invite.id)}
             disabled={busy}
@@ -428,9 +428,9 @@ export function TeamManagementView({
         <p className="text-[13px] text-muted-foreground/70 flex items-start gap-1.5">
           <Shield size={12} className="flex-shrink-0 mt-0.5" />
           <span>
-            They get an email with a link to join. If they already have an account the role applies
-            straight away, <span className="font-medium">replacing</span> any role they hold — one
-            role per person. Define roles in{' '}
+            They get an email, and the role is applied the first time they sign in with that
+            address. If they already have an account it applies straight away,{' '}
+            <span className="font-medium">replacing</span> any role they hold — one role per person. Define roles in{' '}
             <span className="font-medium">Roles &amp; Permissions</span>.
           </span>
         </p>

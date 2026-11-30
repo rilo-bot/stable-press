@@ -20,7 +20,7 @@ import { usePartyStore } from '@/stores/partyStore';
 import Landing from '@/pages/Landing';
 import Login from '@/pages/Login';
 import Signup from '@/pages/Signup';
-import InviteAccept from '@/pages/InviteAccept';
+import LegacyInviteLink from '@/pages/LegacyInviteLink';
 import HorseProfiles from '@/pages/HorseProfiles';
 import HorseDetail from '@/pages/HorseDetail';
 import HorseEditor from '@/pages/HorseEditor';
@@ -307,10 +307,10 @@ export default function App() {
         {/* Auth routes — full-screen, no nav */}
         <Route path="/login" element={<Login />} />
         <Route path="/signup" element={<Signup />} />
-        {/* Team invite link. Public by necessity — the recipient has no account
-            yet. One click on the page redeems the token and signs them in; the
-            token is single-use. See apps/server/src/lib/invites.ts. */}
-        <Route path="/invite/:token" element={<InviteAccept />} />
+        {/* OLD invite links still in inboxes. Invites have no token any more —
+            access is applied when the address signs in — so this only forwards
+            to wherever the link pointed. See pages/LegacyInviteLink.tsx. */}
+        <Route path="/invite/:token" element={<LegacyInviteLink />} />
 
         {/* Staff-only routes — readers/parties are redirected home */}
         <Route element={<RequireAdmin />}>

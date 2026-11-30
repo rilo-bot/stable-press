@@ -123,7 +123,7 @@ export const SURFACES: CatalogSurface[] = [
       {
         name: 'magazine.sharePages',
         description:
-          "Owner only. Share pages through the Share dialog: person is a userId, email or name (ambiguous names return the candidates). A new collaborator is emailed a link; for an existing one this changes which pages they may edit. Someone NOT on the team yet: pass their EMAIL (ask the user for it if you only have a name) AND the role they join the team with — always ASK the user which role, never choose one (called without role it returns the choices) — they're emailed an invite, the share is saved as pending, and they get the pages AUTOMATICALLY when they accept; never tell the user to share again once they've signed up. Returns the updated collaborator list (pendingInvites for people not joined yet).",
+          "Owner only. Share pages through the Share dialog: person is a userId, email or name (ambiguous names return the candidates). A new collaborator is emailed a link; for an existing one this changes which pages they may edit. Someone NOT on the team yet: pass their EMAIL (ask the user for it if you only have a name) AND the role they join the team with — always ASK the user which role, never choose one (called without role it returns the choices) — they're emailed a link to the magazine, the share is saved as pending, and they get the pages AUTOMATICALLY the first time they sign in with that address; never tell the user to share again once they've signed up. Returns the updated collaborator list (pendingInvites for people not joined yet).",
         args: "{ person: string; pages: number[] | 'all'; role?: string }",
         confirms: true,
       },

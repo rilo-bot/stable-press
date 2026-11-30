@@ -45,13 +45,13 @@ export const SURFACES: CatalogSurface[] = [
       },
       {
         name: 'team.cancelInvite',
-        description: 'Cancel a pending invitation; its emailed link stops working.',
+        description: 'Cancel a pending invitation; the role is no longer applied when they sign in.',
         args: '{ invite: string /* inviteId or invited email */ }',
         confirms: true,
       },
       {
         name: 'team.resendEmail',
-        description: "Re-send an email: a pending invite gets a fresh link (the old one stops working); a member gets their 'you have access' email again.",
+        description: "Re-send an email: a pending invite is emailed again and its expiry restarts (the role is applied when they sign in with that address); a member gets their 'you have access' email again.",
         args: '{ who: string /* inviteId/email of an invite, or userId/email/name of a member */ }',
         confirms: true,
       },

@@ -1485,7 +1485,7 @@ export function useMagazineEditorActions(input: EditorPerms): void {
       return {
         invited: email,
         pages: pend() ? scopeNumbers(pend()!, after.pages) : nums ?? 'all',
-        status: 'Pending: they are not on the team yet. They get these pages AUTOMATICALLY when they accept the invite — no need to share again.',
+        status: 'Pending: they are not on the team yet. They get these pages AUTOMATICALLY the first time they sign in with that address — no need to share again.',
         pendingInvites: pendingSharesOut(after.issue?.pendingCollaborators, after.pages),
       };
     };

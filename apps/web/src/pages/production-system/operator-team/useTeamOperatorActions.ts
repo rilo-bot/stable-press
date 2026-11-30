@@ -319,7 +319,7 @@ export function useTeamOperatorActions(input: TeamOperatorInput): void {
   useAgentAction<z.infer<typeof inviteRef>>(
     {
       name: 'team.cancelInvite',
-      description: 'Cancel a pending invitation (its emailed link stops working).',
+      description: 'Cancel a pending invitation (the role is no longer applied when they sign in).',
       args: inviteRef,
       confirm: (a) => {
         const s = live.current;
@@ -355,13 +355,13 @@ export function useTeamOperatorActions(input: TeamOperatorInput): void {
     {
       name: 'team.resendEmail',
       description:
-        "Re-send an email: a pending invitation gets a fresh join link (old link stops working); a member gets their 'you have access' email again.",
+        "Re-send an email: a pending invitation is emailed again and its expiry restarts (the role is applied when they sign in with that address); a member gets their 'you have access' email again.",
       args: resendArgs,
       confirm: (a) => {
         const s = live.current;
         if (!s.canManageTeam) return null;
         const p = resolvePending(a.who, s.teamPending);
-        if (p.hit) return `Email a fresh invitation link to ${p.hit.email}? The previous link stops working.`;
+        if (p.hit) return `Email the invitation to ${p.hit.email} again? It will stand for another 14 days.`;
         const m = resolveMember(a.who, s.teamStaff);
         // No role → their Resend button is disabled and run() refuses: no card.
         return m.hit && m.hit.role ? `Email ${personDisplay(m.hit)} their access details again?` : null;

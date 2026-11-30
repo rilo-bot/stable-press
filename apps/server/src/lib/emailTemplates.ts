@@ -351,36 +351,37 @@ export interface InviteEmail {
   roleLabel: string
   /** Who sent it — display name or email. */
   invitedBy: string
-  /** Absolute accept URL carrying the one-time token. */
-  acceptUrl: string
-  /** Human expiry, e.g. "14 days". */
+  /** Absolute, permanent link to where they land (the Campaign Engine, or a deep
+   *  link the inviter chose). Not a credential: signing in is the proof. */
+  openUrl: string
+  /** How long the invitation stands, e.g. "14 days". */
   expiresIn: string
 }
 
 export function inviteEmail(invite: InviteEmail): RenderedEmail {
-  const { roleLabel, invitedBy, acceptUrl, expiresIn } = invite
+  const { roleLabel, invitedBy, openUrl, expiresIn } = invite
   return {
     subject: `${invitedBy} invited you to Stable Press`,
     text:
       `${invitedBy} has invited you to join Stable Press as ${roleLabel}.\n\n` +
-      `Open this link and you're in — no password, no code to type: ${acceptUrl}\n\n` +
-      `This link expires in ${expiresIn} and can only be used once.`,
+      `Open Stable Press and sign in with this email address — we'll send you a one-time code: ${openUrl}\n\n` +
+      `Sign in within ${expiresIn} to take up the invitation. After that, this link always takes you back to Stable Press.`,
     html: layout({
       kicker: 'Invitation',
       heading: `You&rsquo;re invited to join the newsroom`,
       preheader: `${invitedBy} invited you to Stable Press as ${roleLabel}.`,
       body:
         para(
-          `${strong(invitedBy)} has invited you to join the Stable Press newsroom. Open the link below and you&rsquo;re in &mdash; no password to set and no code to type.`,
+          `${strong(invitedBy)} has invited you to join the Stable Press newsroom. Open the link below and sign in with this email address &mdash; we&rsquo;ll send you a one-time code &mdash; and your role is ready when you arrive.`,
         ) +
         ledger([
           ['Your role', roleLabel],
           ['Invited by', invitedBy],
-          ['Link expires', `in ${expiresIn}`],
+          ['Sign in within', expiresIn],
         ]) +
-        button(acceptUrl, 'Accept invitation') +
-        linkFallback(acceptUrl),
-      footer: `This invitation can only be used once. If you weren&rsquo;t expecting it, you can safely ignore this email.`,
+        button(openUrl, 'Open Stable Press') +
+        linkFallback(openUrl),
+      footer: `Keep this email &mdash; the link keeps working. If you weren&rsquo;t expecting it, you can safely ignore it.`,
     }),
   }
 }
@@ -447,48 +448,50 @@ export function magazineShareEmail(opts: {
 
 // ── Magazine share to someone NOT on the team yet ───────────────────────────
 //
-// ONE email, not two. The share email alone would link to a magazine they cannot
-// open (no account, no role); the plain team invite alone would say "join the
-// newsroom" without the reason they should. So this is the invite — same one-time
-// link, same expiry — told from the magazine's side. Redeeming it creates the
-// account, applies the role, adds them to the magazine and lands them on it.
+// ONE email, not two. The share email alone would say nothing about joining the
+// team; the plain team invite alone would say "join the newsroom" without the
+// reason they should. So this names the magazine AND the role. The share is
+// already granted to their address; the button is a PERMANENT link to the
+// magazine, and the first time they sign in with that address the role is
+// applied and they are added to it (lib/pendingGrants.ts). Every later click
+// just opens the magazine.
 
 export function magazineInviteEmail(opts: {
   magazineTitle: string
   sharedBy: string
-  /** Absolute accept URL carrying the one-time invite token. */
-  acceptUrl: string
+  /** Absolute, permanent link to the magazine. Not a credential. */
+  magazineUrl: string
   /** Which pages, already phrased for a human. */
   scope: string
   roleLabel: string
   expiresIn: string
 }): RenderedEmail {
-  const { magazineTitle, sharedBy, acceptUrl, scope, roleLabel, expiresIn } = opts
+  const { magazineTitle, sharedBy, magazineUrl, scope, roleLabel, expiresIn } = opts
   return {
     subject: `${sharedBy} shared "${magazineTitle}" with you on Stable Press`,
     text:
       `${sharedBy} has shared the magazine "${magazineTitle}" with you on Stable Press.\n\n` +
       `${scope}\n\n` +
-      `Open this link to join and go straight to the magazine — no password, no code to type: ${acceptUrl}\n\n` +
-      `You'll join as ${roleLabel}. This link expires in ${expiresIn} and can only be used once.`,
+      `Open the magazine and sign in with this email address — we'll send you a one-time code: ${magazineUrl}\n\n` +
+      `You'll join as ${roleLabel}. Sign in within ${expiresIn} to take up the invitation; after that, this link always opens the magazine.`,
     html: layout({
       kicker: 'Shared with you',
       heading: 'A magazine is waiting for you',
       preheader: `${sharedBy} shared “${magazineTitle}” with you on Stable Press.`,
       body:
         para(
-          `${strong(sharedBy)} shared ${title(magazineTitle)} with you on Stable Press. Open the link below to join &mdash; no password to set and no code to type &mdash; and you&rsquo;ll land right on it.`,
+          `${strong(sharedBy)} shared ${title(magazineTitle)} with you on Stable Press. Open it below and sign in with this email address &mdash; we&rsquo;ll send you a one-time code &mdash; and you&rsquo;ll land right on it.`,
         ) +
         ledger([
           ['Magazine', magazineTitle],
           ['Shared by', sharedBy],
           ['You join as', roleLabel],
-          ['Link expires', `in ${expiresIn}`],
+          ['Sign in within', expiresIn],
         ]) +
         para(esc(scope), { size: 14 }) +
-        button(acceptUrl, 'Join and open the magazine') +
-        linkFallback(acceptUrl),
-      footer: `This link can only be used once. If you weren&rsquo;t expecting it, you can safely ignore this email.`,
+        button(magazineUrl, 'Open the magazine') +
+        linkFallback(magazineUrl),
+      footer: `Keep this email &mdash; the link keeps working, so it&rsquo;s your way back to the magazine. If you weren&rsquo;t expecting it, you can safely ignore it.`,
     }),
   }
 }
